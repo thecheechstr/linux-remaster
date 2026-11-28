@@ -1,15 +1,15 @@
 {
-  "version": "4",
-  "configurations": [
-    {
-      "name": "Linux 0.01 (i386)",
-      "includePath": [
-        "${workspaceFolder}/include"
-      ],
-      "defines": [],
-      "cStandard": "c89",
-      "intelliSenseMode": "linux-gcc-x86",
-      "compilerPath": "/usr/bin/gcc"
-    }
-  ]
+    "version": 4,
+    "configurations": [
+        {
+            "name": "Linux 0.01 (i386)",
+            "includePath": [
+                "${workspaceFolder}/include"
+            ],
+            "defines": [],
+            "cStandard": "c89",
+            "intelliSenseMode": "linux-gcc-x86",
+            "compilerPath": "/usr/bin/gcc"
+        }
+    ]
 }
