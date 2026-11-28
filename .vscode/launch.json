@@ -1,0 +1,56 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug kernel in QEMU",
+      "type": "gdb",
+      "request": "attach",
+      "target": "localhost:1234",
+      "gdbpath": "/usr/bin/gdb",
+      "preLaunchTask": "Debug: start QEMU",
+      "cwd": "${workspaceFolder}",
+      "setupCommands": [
+        {
+          "description": "Load kernel symbols (unstripped relink of the system image)",
+          "text": "file ${workspaceFolder}/build/tools/system.dbg.elf"
+        },
+        {
+          "description": "Break at 32-bit entry, kernel main, and panic",
+          "text": "break startup_32\nbreak main\nbreak panic\n"
+        }
+      ],
+      "logging": {
+        "trace": "true",
+        "program": "true",
+        "engine": "true",
+        "context": "true",
+        "entryPoint": "true"
+      }
+    },
+    {
+      "name": "Attach to running QEMU (-S -s)",
+      "type": "gdb",
+      "request": "attach",
+      "target": "localhost:1234",
+      "gdbpath": "/usr/bin/gdb",
+      "cwd": "${workspaceFolder}",
+      "setupCommands": [
+        {
+          "description": "Load kernel symbols (unstripped relink of the system image)",
+          "text": "file ${workspaceFolder}/build/tools/system.dbg.elf"
+        },
+        {
+          "description": "Break at 32-bit entry, kernel main, and panic",
+          "text": "break startup_32\nbreak main\nbreak panic\n"
+        }
+      ],
+      "logging": {
+        "trace": "true",
+        "program": "true",
+        "engine": "true",
+        "context": "true",
+        "entryPoint": "true"
+      }
+    }
+  ]
+}
