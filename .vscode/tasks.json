@@ -6,7 +6,7 @@
       "type": "shell",
       "command": "make -s",
       "options": { "cwd": "${workspaceFolder}" },
-      "problemMatcher": ["$msCompile"],
+      "problemMatcher": ["$gcc"],
       "presentation": { "reveal": "always", "panel": "shared", "group": "build" }
     },
     {
@@ -33,7 +33,9 @@
       "isBackground": true,
       "problemMatcher": {
         "owner": "qemu",
-        "pattern": { "regexp": "^\\(qemu\\)$" }
+        "pattern": { "regexp": "^\\(qemu\\)$" },
+        "background": true,
+        "activeOnStart": true
       }
     },
     {
