@@ -31,8 +31,9 @@
             "problemMatcher": {
                 "owner": "qemu",
                 "pattern": { "regexp": "^\\(qemu\\)$" },
-                "background": true,
-                "activeOnStart": true
+                "background": {
+                    "activeOnStart": true
+                }
             }
         },
         {

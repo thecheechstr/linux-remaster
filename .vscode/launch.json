@@ -3,78 +3,73 @@
     "configurations": [
         {
             "name": "Debug kernel in QEMU",
-            "detail": "Builds with `make dbg`, boots the BIOS floppy halted, attaches GDB, and loads build/tools/system.dbg.elf. Stops at startup_32, main, and panic.",
-            "type": "gdb",
+            "type": "cppdbg",
             "request": "attach",
-            "target": "localhost:1234",
-            "gdbpath": "/usr/bin/gdb",
+            "program": "${workspaceFolder}/build/tools/system.dbg.elf",
+            "MIMode": "gdb",
+            "miDebuggerPath": "/usr/bin/gdb",
+            "miDebuggerServerAddress": "localhost:1234",
             "preLaunchTask": "Debug: start QEMU",
-            "cwd": "${workspaceFolder}",
             "setupCommands": [
                 {
-                    "description": "Load kernel symbols (unstripped system image from `make dbg`)",
-                    "text": "file ${workspaceFolder}/build/tools/system.dbg.elf"
-                },
-                {
                     "description": "Break at 32-bit entry, kernel main, and panic",
-                    "text": "break startup_32\nbreak main\nbreak panic\n"
+                    "text": "break startup_32\nbreak main\nbreak panic\n",
+                    "ignoreFailures": true
                 }
             ],
             "logging": {
-                "trace": "true",
-                "program": "true",
-                "engine": "true",
-                "context": "true",
-                "entryPoint": "true"
+                "trace": true,
+                "program": true,
+                "engine": true,
+                "context": true,
+                "entryPoint": true
             }
         },
         {
             "name": "Attach to running QEMU (-S -s)",
-            "detail": "Attach to a QEMU you started yourself with `-S -s` (GDB stub on localhost:1234). Run `make dbg` first so build/tools/system.dbg.elf exists.",
-            "type": "gdb",
+            "type": "cppdbg",
             "request": "attach",
-            "target": "localhost:1234",
-            "gdbpath": "/usr/bin/gdb",
-            "cwd": "${workspaceFolder}",
+            "program": "${workspaceFolder}/build/tools/system.dbg.elf",
+            "MIMode": "gdb",
+            "miDebuggerPath": "/usr/bin/gdb",
+            "miDebuggerServerAddress": "localhost:1234",
             "setupCommands": [
                 {
-                    "description": "Load kernel symbols (unstripped system image from `make dbg`)",
-                    "text": "file ${workspaceFolder}/build/tools/system.dbg.elf"
-                },
-                {
                     "description": "Break at kernel main and panic",
-                    "text": "break main\nbreak panic\n"
+                    "text": "break main\nbreak panic\n",
+                    "ignoreFailures": true
                 }
             ],
             "logging": {
-                "trace": "true",
-                "program": "true",
-                "engine": "true",
-                "context": "true",
-                "entryPoint": "true"
+                "trace": true,
+                "program": true,
+                "engine": true,
+                "context": true,
+                "entryPoint": true
             }
         },
         {
             "name": "Debug shell (userland)",
-            "detail": "Debug the /bin/sh userland process. Loads build/rootfs/obj/sh.elf (built with -g by `make dbg`). The shell's text is mapped at vaddr 0, so sh.elf's addresses match at runtime. NOTE: kernel and user code share low virtual addresses, so set breakpoints on specific shell functions (not generic low addresses) and continue only while the shell is running.",
-            "type": "gdb",
+            "type": "cppdbg",
             "request": "attach",
-            "target": "localhost:1234",
-            "gdbpath": "/usr/bin/gdb",
+            "program": "${workspaceFolder}/build/rootfs/obj/sh.elf",
+            "MIMode": "gdb",
+            "miDebuggerPath": "/usr/bin/gdb",
+            "miDebuggerServerAddress": "localhost:1234",
             "preLaunchTask": "Debug: start QEMU",
-            "cwd": "${workspaceFolder}",
             "setupCommands": [
                 {
-                    "description": "Load shell userland symbols (from `make dbg`)",
-                    "text": "file ${workspaceFolder}/build/rootfs/obj/sh.elf"
+                    "description": "NOTE: kernel and user code share low virtual addresses, so set breakpoints on specific shell functions (not generic low addresses) and continue only while the shell is running.",
+                    "text": "",
+                    "ignoreFailures": true
                 }
             ],
             "logging": {
-                "trace": "true",
-                "program": "true",
-                "engine": "true",
-                "context": "true",
-                "entryPoint": "true"
+                "trace": true,
+                "program": true,
+                "engine": true,
+                "context": true,
+                "entryPoint": true
             }
         }
     ]
