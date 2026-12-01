@@ -2,30 +2,6 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Debug kernel in QEMU",
-            "type": "cppdbg",
-            "request": "attach",
-            "program": "${workspaceFolder}/build/tools/system.dbg.elf",
-            "MIMode": "gdb",
-            "miDebuggerPath": "/usr/bin/gdb",
-            "miDebuggerServerAddress": "localhost:1234",
-            "preLaunchTask": "Debug: start QEMU",
-            "setupCommands": [
-                {
-                    "description": "Break at 32-bit entry, kernel main, and panic",
-                    "text": "break startup_32\nbreak main\nbreak panic\n",
-                    "ignoreFailures": true
-                }
-            ],
-            "logging": {
-                "trace": true,
-                "program": true,
-                "engine": true,
-                "context": true,
-                "entryPoint": true
-            }
-        },
-        {
             "name": "Attach to running QEMU (-S -s)",
             "type": "cppdbg",
             "request": "attach",

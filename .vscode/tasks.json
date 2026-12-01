@@ -25,7 +25,7 @@
             "dependsOn": ["Build (debug symbols)"],
             "dependsOrder": "sequence",
             "type": "shell",
-            "command": "qemu-system-i386 -m 16 -no-reboot -S -s -fda build/floppy.img -serial null -monitor stdio",
+            "command": "qemu-system-i386 -m 16 -no-reboot -S -s -fda build/floppy.img",
             "options": { "cwd": "${workspaceFolder}" },
             "isBackground": true,
             "problemMatcher": {
@@ -40,23 +40,15 @@
             "label": "Run (QEMU, window)",
             "dependsOn": ["Build"],
             "type": "shell",
-            "command": "qemu-system-i386 -m 16 -no-reboot -fda build/floppy.img -serial null -monitor stdio",
+            "command": "qemu-system-i386 -m 16 -no-reboot -fda build/floppy.img",
             "options": { "cwd": "${workspaceFolder}" },
             "problemMatcher": []
         },
         {
-            "label": "Run (headless demo + screendumps)",
+            "label": "Run UEFI (QEMU, window)",
             "dependsOn": ["Build"],
             "type": "shell",
-            "command": "sh rootfs/run.sh",
-            "options": { "cwd": "${workspaceFolder}" },
-            "problemMatcher": []
-        },
-        {
-            "label": "Run UEFI (headless demo + screendumps)",
-            "dependsOn": ["Build"],
-            "type": "shell",
-            "command": "sh rootfs/run_uefi64.sh",
+            "command": "qemu-system-x86_64 -k us -m 64 -no-reboot -drive if=pflash,format=raw,readonly=on,file=firmware/OVMF_CODE_4M.fd -drive file=build/esp.img,if=ide,format=raw",
             "options": { "cwd": "${workspaceFolder}" },
             "problemMatcher": []
         },
