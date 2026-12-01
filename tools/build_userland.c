@@ -123,10 +123,18 @@ static void compile_elf(const char *name)
 	int rc;
 
 	mkdir_p(OBJ_DIR);
+	/*
+	 * -g (when USERLAND_DEBUG=1) is passed through to gcc: the resulting
+	 * <name>.elf carries DWARF for GDB, while the a.out image written to
+	 * <name> is byte-identical (the .debug_* sections are not covered by
+	 * any PT_LOAD segment, so they never reach the kernel).
+	 */
 	snprintf(cmd, sizeof cmd,
 		 "gcc -m32 -O2 -std=gnu89 -fno-builtin -fomit-frame-pointer "
-		 "-fno-stack-protector -nostdlib -static -no-pie "
-		 "-Wl,-Trootfs/aout.lds -o %s/%s.elf rootfs/%s.c",
+		 "-fno-stack-protector -nostdlib -static -no-pie %s"
+		 "-Wl,--build-id=none -Wl,-Trootfs/aout.lds "
+		 "-o %s/%s.elf rootfs/%s.c",
+		 getenv("USERLAND_DEBUG") ? "-g " : "",
 		 OBJ_DIR, name, name);
 	rc = system(cmd);
 	if (rc != 0)

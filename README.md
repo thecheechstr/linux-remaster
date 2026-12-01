@@ -2,7 +2,7 @@
 
 The **first public release of the Linux kernel** (Linux 0.01, September 1991),
 adapted to build with a modern 32-bit GNU toolchain and to boot three ways:
-a classic BIOS floppy, 32-bit UEFI, and 64-bit UEFI.
+a classic BIOS floppy and 64-bit UEFI.
 
 The whole operating system — kernel, root filesystem, and userland — is
 **~115 KB** and fits on a single 1.44 MB floppy. It boots to a working
@@ -29,7 +29,6 @@ The 64-bit UEFI path, rendering the console into the GOP linear framebuffer:
 | Path | Firmware | QEMU | Console | Run script |
 |------|----------|------|---------|------------|
 | BIOS floppy | SeaBIOS | `qemu-system-i386` | `0xb8000` VGA text | `rootfs/run.sh` |
-| UEFI 32-bit | OVMF32 (IA32) | `qemu-system-i386` | GOP linear framebuffer | `rootfs/run_uefi.sh` |
 | UEFI 64-bit | OVMF (X64) | `qemu-system-x86_64` | GOP linear framebuffer | `rootfs/run_uefi64.sh` |
 
 The 64-bit UEFI path is the "real modern hardware" path: real UEFI firmware
@@ -45,15 +44,15 @@ The build is done entirely on the host with standard tools. You need:
 - **gcc** with 32-bit support (`gcc -m32`) — the kernel and userland are
   compiled as 32-bit. On Debian/Ubuntu install `gcc-multilib`; on Fedora
   `glibc-devel.i686` and `libgcc.i686`.
-- **binutils** — `ld`, `objcopy`, `ar`, `as`. The PE/COFF linkers used for
-  the UEFI loaders (`ld -m i386pe` / `ld -m i386pep`) are built in.
+- **binutils** — `ld`, `objcopy`, `ar`, `as`. The PE/COFF linker used for
+  the UEFI loader (`ld -m i386pep`) is built in.
 - **nasm** — assembles the real-mode boot sector and the UEFI loader.
 - **gdisk** (`sgdisk`), **dosfstools** (`mkfs.vfat`), **mtools**
   (`mmd`, `mcopy`) — used by `rootfs/build_esp.sh` to build the GPT + FAT16
   UEFI system partition.
 - **QEMU** — `qemu-system-i386` and `qemu-system-x86_64` to run it.
 
-The UEFI firmware images (OVMF / OVMF32 `.fd` files) are **vendored** in
+The UEFI firmware image (OVMF `.fd` files) is **vendored** in
 `firmware/`, so there is nothing to download.
 
 Debian/Ubuntu:
@@ -84,13 +83,28 @@ This produces, under `build/`:
 |----------|------------|
 | `build/Image` | The bootable kernel: 512-byte boot sector + system image. |
 | `build/floppy.img` | The single 1.44 MB boot floppy (BIOS path). |
-| `build/esp.img` | A 16 MB GPT disk with a FAT16 EFI System Partition holding `BOOTIA32.EFI` and `BOOTX64.EFI` (UEFI paths). |
-| `build/fs.img` | The raw root filesystem image (embedded in the UEFI loaders). |
+| `build/esp.img` | A 16 MB GPT disk with a FAT16 EFI System Partition holding `BOOTX64.EFI` (the UEFI path). |
+| `build/fs.img` | The raw root filesystem image (embedded in the UEFI loader). |
 | `build/rootfs/obj/sh`, `build/rootfs/obj/update` | The userland executables. |
 | `build/System.map` | Kernel symbol map. |
 
 `make` is incremental; `make clean` wipes `build/`. There is also a
 convenience target `make uefi` that builds just the UEFI artifacts.
+
+### Debug build
+
+`make dbg` (or `make DEBUG=1`) produces a debug build: the kernel and
+userland are compiled with `-g` and an unstripped symbol file is written to
+`build/tools/system.dbg.elf` for GDB. The bootable image (`floppy.img`,
+`esp.img`) is **byte-identical** to a normal build — only the ELF symbol and
+line info differ. The build mode is remembered in `build/.dbgmode`, so
+switching between `make` and `make dbg` rebuilds with the right flags.
+
+The `.vscode/` folder is wired up for this: the **"Build (debug symbols)"**
+task runs `make dbg`, and the **"Debug kernel in QEMU"** launch config boots
+the floppy halted, attaches GDB, loads `system.dbg.elf`, and stops at
+`startup_32`/`main`/`panic`. A **"Debug shell (userland)"** config loads
+`build/rootfs/obj/sh.elf` (also built with `-g`) for debugging the shell.
 
 The build is driven by small host tools in `tools/` and `rootfs/`:
 
@@ -110,7 +124,6 @@ through QEMU's monitor (typing `ls`, `ls dev`, `ls bin`, `echo hello 0.01`,
 
 ```sh
 sh rootfs/run.sh          # BIOS floppy
-sh rootfs/run_uefi.sh     # UEFI 32-bit
 sh rootfs/run_uefi64.sh   # UEFI 64-bit
 ```
 
@@ -172,7 +185,7 @@ the kernel's startup banner):
 ```
 boot/
   boot.s            Real-mode BIOS boot sector (nasm).
-  efi.s             UEFI loader (PE32 + PE32+), built twice by the Makefile.
+  efi.s             UEFI loader (PE32+), built once by the Makefile.
   head.s            Kernel entry: paging setup + GOP framebuffer mapping.
 kernel/             Process management, console, tty, drivers, syscalls.
 mm/                 Memory management (8 MB, 2-level paging).
@@ -184,17 +197,17 @@ rootfs/
   update.c          /bin/update (placeholder).
   aout.lds          Linker script placing userland text at address 0.
   build_esp.sh      Builds the GPT + FAT16 UEFI system partition.
-  run*.sh           QEMU boot harnesses (BIOS / UEFI32 / UEFI64).
-  startup.nsh       UEFI shell fallback that launches the 32-bit loader.
+  run*.sh           QEMU boot harnesses (BIOS / UEFI64).
+  startup.nsh       UEFI shell fallback that launches the 64-bit loader.
 include/            Kernel headers, incl. efifb.h (GOP handoff) and
                     vga_font.h (embedded 8x16 console font).
 tools/
   build.c           Concatenates boot sector + system (1991 host tool).
   build_userland.c  ELF -> a.out converter for the userland.
   build_floppy.c    Minix v1 fs + floppy image builder.
-  efi.lds           Linker script for the UEFI loaders.
+  efi.lds           Linker script for the UEFI loader.
   system.lds        Linker script for the flat system image.
-firmware/           Vendored OVMF / OVMF32 firmware (.fd) images.
+firmware/           Vendored OVMF firmware (.fd) images.
 images/             Screenshots used in this README.
 Makefile            Top-level build.
 ```
@@ -243,11 +256,10 @@ Partition (type `EF00`) and builds a FAT16 filesystem containing the standard
 fallback boot path:
 
 ```
-/EFI/BOOT/BOOTIA32.EFI    32-bit UEFI loader
 /EFI/BOOT/BOOTX64.EFI     64-bit UEFI loader
 ```
 
-Each `.efi` embeds the whole system (kernel + root filesystem) via `incbin`,
+The `.efi` embeds the whole system (kernel + root filesystem) via `incbin`,
 so the ESP is a single self-contained boot artifact — the UEFI analogue of
 `build/floppy.img`. Because the build cannot use loop devices, the FAT
 filesystem is built as a standalone file and spliced into the disk image at

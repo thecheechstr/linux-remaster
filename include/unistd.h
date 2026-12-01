@@ -199,7 +199,7 @@ int execl(const char * pathname, char * arg0, ...);
 int execlp(const char * file, char * arg0, ...);
 int execle(const char * pathname, char * arg0, ...);
 void exit(int status);
-void _exit(int status);
+void __attribute__((noreturn)) _exit(int status);
 int fcntl(int fildes, int cmd, ...);
 int fork(void);
 int getpid(void);

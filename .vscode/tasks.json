@@ -1,79 +1,76 @@
 {
-  "version": "2.0.0",
-  "tasks": [
-    {
-      "label": "Build kernel",
-      "type": "shell",
-      "command": "make -s",
-      "options": { "cwd": "${workspaceFolder}" },
-      "problemMatcher": ["$gcc"],
-      "presentation": { "reveal": "always", "panel": "shared", "group": "build" }
-    },
-    {
-      "label": "Build",
-      "dependsOn": ["Build kernel"],
-      "dependsOrder": "sequence",
-      "group": { "kind": "build", "isDefault": true },
-      "problemMatcher": []
-    },
-    {
-      "label": "Debug: build symbols",
-      "type": "shell",
-      "command": "ld -m elf_i386 -T tools/system.lds -o build/tools/system.dbg.elf build/boot/head.o build/init/main.o build/kernel/kernel.o build/mm/mm.o build/fs/fs.o build/lib/lib.a",
-      "options": { "cwd": "${workspaceFolder}" },
-      "problemMatcher": []
-    },
-    {
-      "label": "Debug: start QEMU",
-      "dependsOn": ["Build", "Debug: build symbols"],
-      "dependsOrder": "sequence",
-      "type": "shell",
-      "command": "qemu-system-i386 -m 16 -no-reboot -S -s -fda build/floppy.img -serial null -monitor stdio",
-      "options": { "cwd": "${workspaceFolder}" },
-      "isBackground": true,
-      "problemMatcher": {
-        "owner": "qemu",
-        "pattern": { "regexp": "^\\(qemu\\)$" },
-        "background": true,
-        "activeOnStart": true
-      }
-    },
-    {
-      "label": "Run (QEMU, window)",
-      "dependsOn": ["Build"],
-      "type": "shell",
-      "command": "qemu-system-i386 -m 16 -no-reboot -fda build/floppy.img -serial null -monitor stdio",
-      "options": { "cwd": "${workspaceFolder}" },
-      "problemMatcher": []
-    },
-    {
-      "label": "Run (headless demo + screendumps)",
-      "dependsOn": ["Build"],
-      "type": "shell",
-      "command": "sh rootfs/run.sh",
-      "options": { "cwd": "${workspaceFolder}" },
-      "problemMatcher": []
-    },
-    {
-      "label": "Run UEFI (headless demo + screendumps)",
-      "dependsOn": ["Build"],
-      "type": "shell",
-      "command": "sh rootfs/run_uefi.sh",
-      "options": { "cwd": "${workspaceFolder}" },
-      "problemMatcher": []
-    },
-    {
-      "label": "Clean",
-      "type": "shell",
-      "command": "make clean",
-      "options": { "cwd": "${workspaceFolder}" },
-      "problemMatcher": []
-    },
-    {
-      "label": "Rebuild",
-      "dependsOn": ["Clean", "Build"],
-      "dependsOrder": "sequence",
-      "problemMatcher": []
-    }
-  ]
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build",
+            "type": "shell",
+            "command": "make",
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": ["$gcc"],
+            "group": { "kind": "build", "isDefault": true },
+            "presentation": { "reveal": "always", "panel": "shared", "group": "build" }
+        },
+        {
+            "label": "Build (debug symbols)",
+            "detail": "make dbg: rebuilds the kernel + userland with -g and writes build/tools/system.dbg.elf for GDB. The bootable image is byte-identical to a normal build.",
+            "type": "shell",
+            "command": "make dbg",
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": ["$gcc"],
+            "presentation": { "reveal": "always", "panel": "shared", "group": "build" }
+        },
+        {
+            "label": "Debug: start QEMU",
+            "detail": "Builds with debug symbols, then boots the BIOS floppy halted (-S -s) with the GDB stub on localhost:1234.",
+            "dependsOn": ["Build (debug symbols)"],
+            "dependsOrder": "sequence",
+            "type": "shell",
+            "command": "qemu-system-i386 -m 16 -no-reboot -S -s -fda build/floppy.img -serial null -monitor stdio",
+            "options": { "cwd": "${workspaceFolder}" },
+            "isBackground": true,
+            "problemMatcher": {
+                "owner": "qemu",
+                "pattern": { "regexp": "^\\(qemu\\)$" },
+                "background": true,
+                "activeOnStart": true
+            }
+        },
+        {
+            "label": "Run (QEMU, window)",
+            "dependsOn": ["Build"],
+            "type": "shell",
+            "command": "qemu-system-i386 -m 16 -no-reboot -fda build/floppy.img -serial null -monitor stdio",
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": []
+        },
+        {
+            "label": "Run (headless demo + screendumps)",
+            "dependsOn": ["Build"],
+            "type": "shell",
+            "command": "sh rootfs/run.sh",
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": []
+        },
+        {
+            "label": "Run UEFI (headless demo + screendumps)",
+            "dependsOn": ["Build"],
+            "type": "shell",
+            "command": "sh rootfs/run_uefi64.sh",
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": []
+        },
+        {
+            "label": "Clean",
+            "type": "shell",
+            "command": "make clean",
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": []
+        },
+        {
+            "label": "Rebuild",
+            "dependsOn": ["Clean", "Build"],
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        }
+    ]
 }

@@ -4,11 +4,11 @@
 # "ls", "ls dev", "ls bin", "echo hello 0.01", "help" at the shell prompt
 # and screendumps the result to build/tmp/uefi64*.png.
 #
-# This is the 64-bit UEFI counterpart of run.sh (the BIOS floppy boot) and
-# run_uefi.sh (the 32-bit OVMF32 boot). Real modern UEFI firmware is 64-bit
-# and always exposes the Graphics Output Protocol, so this is the primary
-# UEFI path: the kernel renders its console into the GOP linear framebuffer
-# rather than the 0xb8000 text buffer.
+# This is the 64-bit UEFI counterpart of run.sh (the BIOS floppy boot).
+# Real modern UEFI firmware is 64-bit and always exposes the Graphics
+# Output Protocol, so this is the primary UEFI path: the kernel renders
+# its console into the GOP linear framebuffer rather than the 0xb8000
+# text buffer.
 #
 # The 64-bit UEFI loader (build/efi/BOOTX64.EFI, packed into the ESP by
 # rootfs/build_esp.sh) is started by OVMF's whole-disk boot option, which
@@ -24,7 +24,7 @@ SHOTS="build/tmp"
 mkdir -p "$SHOTS"
 
 # incremental: rebuilds only what is out of date (builds the ESP too, which
-# in turn builds the 32/64-bit UEFI loaders)
+# in turn builds the 64-bit UEFI loader)
 make -s
 
 # fresh writable VARS each run, so OVMF does its clean whole-disk boot scan

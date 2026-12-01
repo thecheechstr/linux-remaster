@@ -65,7 +65,7 @@ int read_ind(int dev,int ind,long size,unsigned long offset)
 		return -1;
 	table = (unsigned short *) ih->b_data;
 	while (size>0) {
-		if (block=*(table++))
+		if ((block=*(table++))) {
 			if (!(bh=bread(dev,block))) {
 				brelse(ih);
 				return -1;
@@ -73,6 +73,7 @@ int read_ind(int dev,int ind,long size,unsigned long offset)
 				cp_block(bh->b_data,offset);
 				brelse(bh);
 			}
+		}
 		size -= BLOCK_SIZE;
 		offset += BLOCK_SIZE;
 	}
@@ -105,6 +106,7 @@ int read_area(struct m_inode * inode,long size)
 		    BLOCK_SIZE*(518+count))) || (size -= BLOCK_SIZE*512)<=0)
 			return i;
 	panic("Impossibly long executable");
+	return 0;	/* not reached: panic() does not return */
 }
 
 /*
@@ -150,7 +152,7 @@ static int count(char ** argv)
 	int i=0;
 	char ** tmp;
 
-	if (tmp = argv)
+	if ((tmp = argv))
 		while (get_fs_long((unsigned long *) tmp))
 			tmp++, i++;
 

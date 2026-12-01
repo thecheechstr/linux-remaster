@@ -18,6 +18,7 @@
 #define CLOSE_N	6
 #define WAIT_N	7
 #define EXEC_N	11
+#define PAUSE_N	29
 
 static long kcall(long n, long a, long b, long c)
 {
@@ -95,6 +96,17 @@ int main(void)
 		n = kcall(READ_N, 0, (long) line, 128);
 		if (n < 0)
 			n = 0;
+		if (n > 127)
+			n = 127;		/* keep room for the NUL below */
+		/*
+		 * line[] is reused every iteration and READ only overwrites the
+		 * first n bytes.  If this line is shorter than the previous one,
+		 * the parser (which stops on a NUL) would run past the end of the
+		 * new line into the stale bytes left behind.  Zero the tail so a
+		 * short line can never see leftover data from a longer one.
+		 */
+		for (i = n; i < 128; i++)
+			line[i] = 0;
 		while (n > 0 && (line[n-1] == '\n' || line[n-1] == '\r'))
 			line[--n] = 0;
 		argc = 0;
@@ -153,5 +165,14 @@ int main(void)
 		} else if (pid > 0)
 			kcall(WAIT_N, -1, 0, 0);
 	}
-	return 0;
+	/*
+	 * main() IS the program entry point (there is no crt0), so there is
+	 * no caller and no valid return address on the stack.  Returning from
+	 * main would make the epilogue's `ret` pop the exec-setup area (argc /
+	 * argv / envp) as a return address and jump into that data.  Exit via
+	 * the syscall instead.
+	 */
+	kcall(EXIT_N, 0, 0, 0);
+	for (;;)
+		__asm__ volatile ("int $0x80" : : "a" ((long) PAUSE_N));
 }

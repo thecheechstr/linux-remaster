@@ -125,7 +125,7 @@ __asm__("cld\n"
 return __res;
 }
 
-extern inline char * strchr(const char * s,char c)
+extern inline char * strchr(const char * s,int c)
 {
 register char * __res __asm__("ax");
 __asm__("cld\n\t"
@@ -142,7 +142,7 @@ __asm__("cld\n\t"
 return __res;
 }
 
-extern inline char * strrchr(const char * s,char c)
+extern inline char * strrchr(const char * s,int c)
 {
 register char * __res __asm__("dx");
 __asm__("cld\n\t"
@@ -376,7 +376,7 @@ __asm__("cld\n\t"
 return __res;
 }
 
-extern inline void * memchr(const void * cs,char c,int count)
+extern inline void * memchr(const void * cs,int c,size_t count)
 {
 register void * __res __asm__("di");
 if (!count)
@@ -392,7 +392,7 @@ __asm__("cld\n\t"
 return __res;
 }
 
-extern inline void * memset(void * s,char c,int count)
+extern inline void * memset(void * s,int c,size_t count)
 {
 __asm__("cld\n\t"
 	"rep\n\t"

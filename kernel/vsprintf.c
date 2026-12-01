@@ -49,9 +49,10 @@ static char * number(char * str, int num, int base, int size, int precision
 	} else
 		sign=(type&PLUS) ? '+' : ((type&SPACE) ? ' ' : 0);
 	if (sign) size--;
-	if (type&SPECIAL)
+	if (type&SPECIAL) {
 		if (base==16) size -= 2;
 		else if (base==8) size--;
+	}
 	i=0;
 	if (num==0)
 		tmp[i++]='0';
@@ -64,13 +65,14 @@ static char * number(char * str, int num, int base, int size, int precision
 			*str++ = ' ';
 	if (sign)
 		*str++ = sign;
-	if (type&SPECIAL)
+	if (type&SPECIAL) {
 		if (base==8)
 			*str++ = '0';
 		else if (base==16) {
 			*str++ = '0';
 			*str++ = digits[33];
 		}
+	}
 	if (!(type&LEFT))
 		while(size-->0)
 			*str++ = c;
@@ -96,7 +98,6 @@ int vsprintf(char *buf, const char *fmt, va_list args)
 	int field_width;	/* width of output field */
 	int precision;		/* min. # of digits for integers; max
 				   number of chars for from string */
-	int qualifier;		/* 'h', 'l', or 'L' for integer fields */
 
 	for (str=buf ; *fmt ; ++fmt) {
 		if (*fmt != '%') {
@@ -143,12 +144,9 @@ int vsprintf(char *buf, const char *fmt, va_list args)
 				precision = 0;
 		}
 
-		/* get the conversion qualifier */
-		qualifier = -1;
-		if (*fmt == 'h' || *fmt == 'l' || *fmt == 'L') {
-			qualifier = *fmt;
+		/* skip the conversion qualifier ('h', 'l', or 'L') */
+		if (*fmt == 'h' || *fmt == 'l' || *fmt == 'L')
 			++fmt;
-		}
 
 		switch (*fmt) {
 		case 'c':

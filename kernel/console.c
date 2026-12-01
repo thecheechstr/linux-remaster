@@ -22,7 +22,6 @@
 #include <string.h>
 #include <asm/io.h>
 #include <asm/system.h>
-#include <asm/dbgserial.h>
 
 #define SCREEN_START 0xb8000
 #define SCREEN_END   0xc0000
@@ -208,8 +207,8 @@ static void del(void)
 
 static void csi_J(int par)
 {
-	long count __asm__("cx");
-	long start __asm__("di");
+	long count;
+	long start;
 
 	switch (par) {
 		case 0:	/* erase from cursor to end of display */
@@ -237,8 +236,8 @@ static void csi_J(int par)
 
 static void csi_K(int par)
 {
-	long count __asm__("cx");
-	long start __asm__("di");
+	long count;
+	long start;
 
 	switch (par) {
 		case 0:	/* erase from cursor to end of line */
@@ -421,7 +420,7 @@ static void restore_cur(void)
  */
 static void fb_draw_char(char c)
 {
-	unsigned char *glyph = fb_font + (c & 0xff) * 16;
+	const unsigned char *glyph = fb_font + (c & 0xff) * 16;
 	unsigned char *fb = fb_base + y * 16 * fb_pitch + x * 8 * 4;
 	unsigned long cr3;
 	int row, col;
@@ -471,7 +470,6 @@ void con_write(struct tty_struct * tty)
 						x -= columns;
 						pos -= columns<<1;
 						lf();
-						dbg_serial_putc('\n');
 					}
 					if (fb_active)
 						fb_draw_char(c);
@@ -482,12 +480,10 @@ void con_write(struct tty_struct * tty)
 							);
 					pos += 2;
 					x++;
-					dbg_serial_putc(c);	/* mirror console to COM1 */
 				} else if (c==27)
 					state=1;
 				else if (c==10 || c==11 || c==12) {
 					lf();
-					dbg_serial_putc('\n');	/* mirror console to COM1 */
 				}
 				else if (c==13)
 					cr();
@@ -532,7 +528,7 @@ void con_write(struct tty_struct * tty)
 					par[npar]=0;
 				npar=0;
 				state=3;
-				if (ques=(c=='?'))
+				if ((ques=(c=='?')))
 					break;
 			case 3:
 				if (c==';' && npar<NPAR-1) {
@@ -653,17 +649,28 @@ void con_init(void)
 		fb_base = (unsigned char *) fb->base;
 		fb_pitch = fb->width * 4;
 		/*
-		 * Take over the whole display: clear the framebuffer to black so
-		 * the UEFI firmware's boot-menu text and logo are gone and the
-		 * kernel console starts from a clean screen. Done with CR3=0
-		 * because the framebuffer is only mapped in the kernel table.
+		 * Take over the display: clear the framebuffer to black so the
+		 * UEFI firmware's boot-menu text and logo are gone. Done with
+		 * CR3=0 because the framebuffer is only mapped in the kernel
+		 * table.
+		 *
+		 * Only a single 4MB page-table region of the framebuffer is
+		 * mapped (setup_fb). A real display's framebuffer is usually
+		 * larger than that (1080p = 8MB, 4K = 32MB), so clearing the
+		 * full height x width would write past the mapping and page
+		 * fault. Clear only the rows that fit in the mapped region -
+		 * that still covers the whole console and wipes the logo.
 		 */
 		{
 			unsigned long cr3;
 			unsigned int row, col;
+			/* bytes of the mapped 4MB region that lie at/after fb_base */
+			unsigned int mapped = 4u * 1024u * 1024u - (fb->base & 0x3fffffu);
+			unsigned int maxrows = mapped / fb_pitch;
+			unsigned int rows = fb->height < maxrows ? fb->height : maxrows;
 			__asm__ volatile("movl %%cr3,%0" : "=r"(cr3));
 			__asm__ volatile("movl %0,%%cr3" :: "r"(0) : "memory");
-			for (row = 0; row < fb->height; row++)
+			for (row = 0; row < rows; row++)
 				for (col = 0; col < fb->width; col++)
 					*(unsigned int *)(fb_base + row * fb_pitch + col * 4) = 0;
 			__asm__ volatile("movl %0,%%cr3" :: "r"(cr3) : "memory");

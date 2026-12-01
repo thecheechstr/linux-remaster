@@ -195,19 +195,28 @@ unsigned long put_page(unsigned long page,unsigned long address)
 void un_wp_page(unsigned long * table_entry)
 {
 	unsigned long old_page,new_page;
+	unsigned long cr3;
 
 	old_page = 0xfffff000 & *table_entry;
 	if (old_page >= LOW_MEM && mem_map[MAP_NR(old_page)]==1) {
 		*table_entry |= 2;
-		return;
+	} else {
+		if (!(new_page=get_free_page()))
+			do_exit(SIGSEGV);
+		if (old_page >= LOW_MEM)
+			mem_map[MAP_NR(old_page)]--;
+		*table_entry = new_page | 7;
+		copy_page(old_page,new_page);
 	}
-	if (!(new_page=get_free_page()))
-		do_exit(SIGSEGV);
-	if (old_page >= LOW_MEM)
-		mem_map[MAP_NR(old_page)]--;
-	*table_entry = new_page | 7;
-	copy_page(old_page,new_page);
-}	
+	/* The PTE was just modified (write bit set, or repointed to a new
+	 * physical page). The CPU's TLB may still hold the old translation
+	 * (old physical page and/or old permissions). Reload CR3 with its own
+	 * value to flush the TLB so subsequent accesses use the new PTE.
+	 * Without this, a process can write to a COW page and then read back
+	 * the stale pre-copy contents through its own virtual address. */
+	__asm__ volatile ("movl %%cr3,%0" : "=r" (cr3));
+	__asm__ volatile ("movl %0,%%cr3" : : "r" (cr3) : "memory");
+}
 
 /*
  * This routine handles present pages, when users try to write
@@ -239,7 +248,7 @@ void do_no_page(unsigned long error_code,unsigned long address)
 {
 	unsigned long tmp;
 
-	if (tmp=get_free_page())
+	if ((tmp=get_free_page()))
 		if (put_page(tmp,address))
 			return;
 	do_exit(SIGSEGV);

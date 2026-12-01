@@ -3,7 +3,6 @@
 #
 # Creates a 16MB GPT disk image with a single EFI System Partition
 # (GPT type EF00) holding the standard UEFI fallback boot path:
-#   /EFI/BOOT/BOOTIA32.EFI   32-bit UEFI  (qemu-system-i386 + OVMF32)
 #   /EFI/BOOT/BOOTX64.EFI    64-bit UEFI  (qemu-system-x86_64 + OVMF)
 #
 # Each .efi (built by 'make' from boot/efi.s) embeds the whole system -
@@ -30,8 +29,8 @@ ESP_SIZE=16M
 SECT=512
 PART_START_LBA=2048		# 1MB alignment, standard for ESPs
 
-# 0. the loaders must exist (built by 'make')
-for f in build/efi/BOOTIA32.EFI build/efi/BOOTX64.EFI; do
+# 0. the loader must exist (built by 'make')
+for f in build/efi/BOOTX64.EFI; do
 	[ -f "$f" ] || { echo "build_esp: $f missing (run 'make' first)" >&2; exit 1; }
 done
 
@@ -39,8 +38,17 @@ done
 rm -f "$ESP"
 truncate -s "$ESP_SIZE" "$ESP"
 
-# 2. GPT with one ESP partition (type EF00), from LBA 2048 to the end
-sgdisk -Z -n "1:${PART_START_LBA}:0" -t 1:EF00 -c 1:ESP "$ESP"
+# 2. GPT with one ESP partition (type EF00), from LBA 2048 to the end.
+# sgdisk -Z prints a harmless "kernel is still using the old partition
+# table" note (to stdout) even on a fresh blank disk; keep its output only
+# if sgdisk actually fails, so a successful build stays quiet.
+sgdisk_out=$(mktemp)
+if ! sgdisk -Z -n "1:${PART_START_LBA}:0" -t 1:EF00 -c 1:ESP "$ESP" >"$sgdisk_out" 2>&1; then
+	cat "$sgdisk_out" >&2
+	rm -f "$sgdisk_out"
+	exit 1
+fi
+rm -f "$sgdisk_out"
 
 # 3. size of the partition, in bytes
 last=$(sgdisk --info=1 "$ESP" | sed -n 's/.*Last sector:[[:space:]]*\([0-9][0-9]*\).*/\1/p')
@@ -54,11 +62,10 @@ truncate -s "$part_size" "$fat"
 mkfs.vfat -F 16 -n ESP "$fat"
 mmd -i "$fat" ::/EFI
 mmd -i "$fat" ::/EFI/BOOT
-mcopy -i "$fat" build/efi/BOOTIA32.EFI ::/EFI/BOOT/BOOTIA32.EFI
 mcopy -i "$fat" build/efi/BOOTX64.EFI ::/EFI/BOOT/BOOTX64.EFI
 # Fallback: if OVMF drops to the UEFI shell instead of auto-detecting the
 # ESP, the shell auto-runs startup.nsh from the boot device root, which
-# launches the 32-bit loader. (No keyboard needed.)
+# launches the 64-bit loader. (No keyboard needed.)
 if [ -f rootfs/startup.nsh ]; then
 	mcopy -i "$fat" rootfs/startup.nsh ::/startup.nsh
 fi
@@ -67,6 +74,5 @@ fi
 dd if="$fat" of="$ESP" bs="$SECT" seek="$PART_START_LBA" conv=notrunc status=none
 rm -f "$fat"
 
-s32=$(stat -c %s build/efi/BOOTIA32.EFI)
 s64=$(stat -c %s build/efi/BOOTX64.EFI)
-echo "esp.img: $((16 * 1024 * 1024)) bytes (GPT + FAT16 ESP, LBA ${PART_START_LBA}-${last}), BOOTIA32.EFI ${s32} bytes, BOOTX64.EFI ${s64} bytes"
+echo "esp.img: $((16 * 1024 * 1024)) bytes (GPT + FAT16 ESP, LBA ${PART_START_LBA}-${last}), BOOTX64.EFI ${s64} bytes"

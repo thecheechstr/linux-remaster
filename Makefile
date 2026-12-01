@@ -18,8 +18,12 @@
 #
 # It can also boot via UEFI: boot/efi.s is a PE/COFF loader that stages
 # the same system + fs images and jumps to the kernel. It is built as a
-# 32-bit (BOOTIA32.EFI) and a 64-bit (BOOTX64.EFI) image and packed into
-# a FAT16 ESP (build/esp.img) by rootfs/build_esp.sh. See rootfs/run_uefi.sh.
+# 64-bit (BOOTX64.EFI) image and packed into a FAT16 ESP (build/esp.img)
+# by rootfs/build_esp.sh. See rootfs/run_uefi64.sh.
+#
+# `make dbg` (or `make DEBUG=1`) produces a debug build: the kernel and
+# userland are compiled with -g and build/tools/system.dbg.elf (an
+# unstripped copy of system.elf) is generated for GDB; see .vscode/.
 
 CC      := gcc
 AS      := as
@@ -27,8 +31,7 @@ LD      := ld -m elf_i386
 AR      := ar
 NASM    := nasm
 OBJCOPY := objcopy
-# PE/COFF linkers for the UEFI loaders (binutils PE targets)
-LD32PE  := ld -m i386pe
+# PE/COFF linker for the UEFI loader (binutils PE target)
 LD64PE  := ld -m i386pep
 EFI_BASE := 0x400000
 
@@ -44,6 +47,51 @@ CFLAGS   := -m32 -std=gnu89 -Wall -O1 -fomit-frame-pointer \
             -fno-stack-protector -nostdinc -Iinclude
 DEPFLAGS := -MMD -MP
 LDFLAGS  := -s -x
+
+# Debug build: `make dbg` (or `make DEBUG=1`) compiles the kernel and
+# userland with -g and keeps symbols in the system image, producing
+# build/tools/system.dbg.elf for GDB (see .vscode/launch.json). The
+# booted image (build/tools/system, floppy.img, esp.img) is byte-identical
+# either way; only the ELF symbol/line info differs. The mode is stamped
+# in build/.dbgmode, so switching between `make` and `make dbg` rebuilds
+# the objects (a plain make would otherwise keep the stale -g objects).
+DEBUG ?= 0
+ASFLAGS :=
+ifeq ($(DEBUG),1)
+CFLAGS  += -g
+ASFLAGS += -g
+LDFLAGS :=
+endif
+# `all` is the default goal (the debug-stamp target below is defined first,
+# which would otherwise make it the default).
+.DEFAULT_GOAL := all
+
+DBGMODE := $(BUILD)/.dbgmode
+# FORCE always runs, so the stamp recipe re-checks the mode on every make.
+# It only rewrites the stamp (giving it a fresh timestamp) when the mode
+# flips; because every object depends on $(DBGMODE), the new timestamp
+# makes make rebuild the whole kernel (and userland) with the right -g.
+# When the mode is unchanged the stamp is not touched, so a plain
+# `make` stays a no-op.
+$(DBGMODE): FORCE
+	@mkdir -p $(dir $@)
+	@if [ ! -f $@ ] || [ "$$(cat $@ 2>/dev/null)" != "$(DEBUG)" ]; then \
+		echo "$(DEBUG)" > $@; \
+	fi
+FORCE:
+
+# `make dbg`: a full debug build (bootable image + the GDB symbol file).
+# It re-invokes make with DEBUG=1 on the command line so the parse-time
+# ifeq above (which adds -g / drops -s) sees it; a target-specific
+# variable would not, because CFLAGS is computed at parse time.
+dbg:
+	$(MAKE) DEBUG=1 all $(BUILD)/tools/system.dbg.elf
+
+# GDB symbol file: an unstripped copy of system.elf (identical code,
+# plus the -g DWARF sections). Only meaningful after `make dbg`.
+$(BUILD)/tools/system.dbg.elf: $(BUILD)/tools/system.elf $(DBGMODE)
+	@mkdir -p $(BUILD)/tools
+	cp -f $(BUILD)/tools/system.elf $@
 
 INIT_OBJS   := $(BUILD)/init/main.o
 KERNEL_OBJS := $(BUILD)/kernel/sched.o $(BUILD)/kernel/system_call.o \
@@ -146,46 +194,44 @@ $(BUILD)/tools/build_floppy: tools/build_floppy.c
 # ---- UEFI boot path ----------------------------------------------------
 # userland binaries (sh, update); build_userland builds both together,
 # so sh is the make target and update is a byproduct (both are listed as
-# prerequisites so either source change triggers a rebuild).
-$(BUILD)/rootfs/obj/sh: rootfs/sh.c rootfs/update.c $(BUILD)/tools/build_userland
-	$(BUILD)/tools/build_userland
+# prerequisites so either source change triggers a rebuild). It also
+# depends on the debug-mode stamp and passes USERLAND_DEBUG so the
+# <name>.elf files carry -g DWARF in a debug build (the a.out images
+# written to <name> are byte-identical either way).
+$(BUILD)/rootfs/obj/sh: rootfs/sh.c rootfs/update.c $(BUILD)/tools/build_userland $(DBGMODE)
+	USERLAND_DEBUG=$(DEBUG) $(BUILD)/tools/build_userland
 
 # raw root filesystem image, embedded in the UEFI loaders (build_floppy
 # also writes build/floppy.img, the BIOS boot artifact)
 $(BUILD)/fs.img: $(BUILD)/Image $(BUILD)/rootfs/obj/sh $(BUILD)/tools/build_floppy
 	$(BUILD)/tools/build_floppy
 
-# UEFI loaders: the same boot/efi.s assembled and linked for 32-bit
-# (PE32) and 64-bit (PE32+) UEFI. The system and fs images are embedded
-# via incbin, so each .efi is self-contained.
-$(BUILD)/efi/BOOTIA32.EFI: boot/efi.s $(BUILD)/tools/system $(BUILD)/fs.img tools/efi.lds
-	@mkdir -p $(BUILD)/efi
-	$(NASM) -f elf32 -o $(BUILD)/efi/efi32.o boot/efi.s
-	$(LD32PE) -T tools/efi.lds --image-base $(EFI_BASE) \
-		--section-alignment 0x1000 --subsystem 10 \
-		$(BUILD)/efi/efi32.o -o $@
-
+# UEFI loader: boot/efi.s assembled and linked for 64-bit (PE32+) UEFI.
+# The system and fs images are embedded via incbin, so the .efi is
+# self-contained.
 $(BUILD)/efi/BOOTX64.EFI: boot/efi.s $(BUILD)/tools/system $(BUILD)/fs.img tools/efi.lds
 	@mkdir -p $(BUILD)/efi
-	$(NASM) -f elf64 -DEFI64 -o $(BUILD)/efi/efi64.o boot/efi.s
+	$(NASM) -f elf64 -o $(BUILD)/efi/efi64.o boot/efi.s
 	$(LD64PE) -T tools/efi.lds --image-base $(EFI_BASE) \
 		--section-alignment 0x1000 --subsystem 10 \
 		$(BUILD)/efi/efi64.o -o $@
 
-# the FAT16 ESP holding both loaders at the standard fallback path
+# the FAT16 ESP holding the loader at the standard fallback path
 # (build_esp.sh chains sgdisk/mkfs.vfat/mtools; see its header)
-$(BUILD)/esp.img: $(BUILD)/efi/BOOTIA32.EFI $(BUILD)/efi/BOOTX64.EFI rootfs/build_esp.sh
+$(BUILD)/esp.img: $(BUILD)/efi/BOOTX64.EFI rootfs/build_esp.sh
 	sh rootfs/build_esp.sh
 
-# C sources, header dependencies recorded in .d files for rebuilds
-$(BUILD)/%.o: %.c
+# C sources, header dependencies recorded in .d files for rebuilds.
+# They also depend on the debug-mode stamp, so switching between `make`
+# and `make dbg` rebuilds them with the right -g setting.
+$(BUILD)/%.o: %.c $(DBGMODE)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
 
-# 1991 gas assembly
-$(BUILD)/%.o: %.s
+# 1991 gas assembly (same debug-mode stamp dependency)
+$(BUILD)/%.o: %.s $(DBGMODE)
 	@mkdir -p $(dir $@)
-	$(AS) -32 -o $@ $<
+	$(AS) -32 $(ASFLAGS) -o $@ $<
 
 # convenience target: just the UEFI boot artifacts (loaders + ESP)
 uefi: $(BUILD)/esp.img
@@ -193,6 +239,6 @@ uefi: $(BUILD)/esp.img
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all clean uefi
+.PHONY: all clean uefi dbg FORCE
 
 -include $(OBJS:.o=.d)

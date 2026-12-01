@@ -1,9 +1,6 @@
 {
-  "C_Cpp.default.compilerPath": "gcc",
-  "C_Cpp.default.intelliSenseMode": "linux-gcc-x86",
-  "C_Cpp.default.cStandard": "c89",
-  "debugConsole": "terminal",
-  "files.associations": {
-    "*.s": "asm"
-  }
+    "debugConsole": "terminal",
+    "files.associations": {
+        "*.s": "asm"
+    }
 }

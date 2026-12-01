@@ -171,7 +171,7 @@ __asm__("cmpl %%ecx,current\n\t" \
 	"je 1f\n\t" \
 	"xchgl %%ecx,current\n\t" \
 	"movw %%dx,%1\n\t" \
-	"ljmp %0\n\t" \
+	"ljmp *%0\n\t" \
 	"cmpl %%ecx,%2\n\t" \
 	"jne 1f\n\t" \
 	"clts\n" \

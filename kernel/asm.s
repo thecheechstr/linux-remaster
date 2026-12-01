@@ -12,6 +12,7 @@
 
 divide_error:
 	pushl $do_divide_error
+	jmp no_error_code
 no_error_code:
 	xchgl %eax,(%esp)
 	pushl %ebx

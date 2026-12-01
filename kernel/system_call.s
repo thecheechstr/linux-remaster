@@ -123,7 +123,9 @@ ret_from_sys_call:
 	movl EFLAGS(%esp),%eax
 	movl %eax,%fs:20(%edx)		# old eflags
 	movl %ebx,%fs:24(%edx)		# old return addr
-3:	popl %eax
+3:	movl EIP(%esp),%eax
+	movl OLDESP(%esp),%ebx
+	popl %eax
 	popl %ebx
 	popl %ecx
 	popl %edx

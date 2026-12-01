@@ -24,7 +24,6 @@ inline _syscall0(int,sync)
 #include <linux/head.h>
 #include <asm/system.h>
 #include <asm/io.h>
-#include <asm/dbgserial.h>
 
 #include <stddef.h>
 #include <stdarg.h>
@@ -36,7 +35,7 @@ inline _syscall0(int,sync)
 
 static char printbuf[1024];
 
-extern int vsprintf();
+extern int vsprintf(char * buf, const char * fmt, va_list args);
 extern void init(void);
 extern void hd_init(void);
 extern long kernel_mktime(struct tm * tm);
@@ -77,13 +76,12 @@ static void time_init(void)
 	startup_time = kernel_mktime(&time);
 }
 
-void main(void)		/* This really IS void, no error here. */
+int main(void)		/* never returns; the int is for modern gcc */
 {			/* The startup routine assumes (well, ...) this */
 /*
  * Interrupts are still disabled. Do necessary setups, then
  * enable them
  */
-	dbg_serial_init();
 	time_init();
 	tty_init();
 	trap_init();

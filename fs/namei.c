@@ -208,9 +208,9 @@ static struct m_inode * get_dir(const char * pathname)
 	if ((c=get_fs_byte(pathname))=='/') {
 		inode = current->root;
 		pathname++;
-	} else if (c)
+	} else if (c) {
 		inode = current->pwd;
-	else
+	} else
 		return NULL;	/* empty name is bad */
 	inode->i_count++;
 	while (1) {
@@ -252,7 +252,7 @@ static struct m_inode * dir_namei(const char * pathname,
 	if (!(dir = get_dir(pathname)))
 		return NULL;
 	basename = pathname;
-	while (c=get_fs_byte(pathname++))
+	while ((c=get_fs_byte(pathname++)))
 		if (c=='/')
 			basename=pathname;
 	*namelen = pathname-basename-1;

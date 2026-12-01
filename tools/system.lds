@@ -22,6 +22,12 @@ SECTIONS
 		*(SORT_BY_NAME(.text.sorted.*))
 		*(.text .stub .text.* .gnu.linkonce.t.*)
 	}
+	/* Page-align before the first non-executable section: the VMA gap
+	 * forces ld to start a new PT_LOAD segment, so the executable text
+	 * (R+X) and the rest (R, R+W) end up in separate segments instead of
+	 * one RWX segment. The kernel is loaded as a flat binary (objcopy -O
+	 * binary), so the zero-filled gap in the file is harmless. */
+	. = ALIGN(0x1000);
 	.rodata : { *(.rodata .rodata.* .gnu.linkonce.r.*) }
 	.eh_frame : { *(.eh_frame) }
 	.data.rel.ro : { *(.data.rel.ro .data.rel.ro.*) }
